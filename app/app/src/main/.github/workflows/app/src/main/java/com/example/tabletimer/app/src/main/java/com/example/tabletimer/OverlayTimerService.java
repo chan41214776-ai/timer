@@ -21,7 +21,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import androidx.core.app.NotificationCompat;
+import android.widget.Toast;
 
 public class OverlayTimerService extends Service {
     private WindowManager wm;
@@ -34,21 +34,32 @@ public class OverlayTimerService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
-        startForegroundNoti();
-        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        showMiniTimer();
+        try {
+            startForegroundNoti();
+            wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+            showMiniTimer();
+        } catch (Throwable t) {
+            Toast.makeText(this, "서비스 에러: " + t.toString(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void startForegroundNoti() {
         String chId = "timer_ch";
+        Notification.Builder builder;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(chId, "타이머", NotificationManager.IMPORTANCE_LOW);
-            getSystemService(NotificationManager.class).createNotificationChannel(ch);
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.createNotificationChannel(ch);
+            builder = new Notification.Builder(this, chId);
+        } else {
+            builder = new Notification.Builder(this);
         }
-        Notification noti = new NotificationCompat.Builder(this, chId)
+
+        Notification noti = builder
                 .setContentTitle("테이블 타이머 실행 중")
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .build();
+
         startForeground(1, noti);
     }
 
@@ -58,7 +69,7 @@ public class OverlayTimerService extends Service {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.HORIZONTAL);
         box.setBackgroundColor(Color.parseColor("#CC0F172A"));
-        box.setPadding(24, 16, 24, 16);
+        box.setPadding(28, 18, 28, 18);
 
         TextView tv = new TextView(this);
         tv.setText("4분 타이머");
@@ -66,10 +77,14 @@ public class OverlayTimerService extends Service {
         tv.setTextSize(16f);
         box.addView(tv);
 
+        int overlayType = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                overlayType,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
         );
@@ -117,7 +132,7 @@ public class OverlayTimerService extends Service {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(Color.parseColor("#F20F172A"));
-        panel.setPadding(32, 32, 32, 32);
+        panel.setPadding(36, 36, 36, 36);
 
         TextView timeTv = new TextView(this);
         timeTv.setText(formatMs(remainingMs));
@@ -159,10 +174,14 @@ public class OverlayTimerService extends Service {
         closeBtn.setOnClickListener(v -> closePopup());
         panel.addView(closeBtn);
 
+        int overlayType = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                overlayType,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
         );
@@ -173,7 +192,7 @@ public class OverlayTimerService extends Service {
 
     private void closePopup() {
         if (popupView != null) {
-            wm.removeView(popupView);
+            try { wm.removeView(popupView); } catch (Exception ignored) {}
             popupView = null;
         }
     }
@@ -217,10 +236,14 @@ public class OverlayTimerService extends Service {
         alertTv.setPadding(48, 48, 48, 48);
         alertTv.setGravity(Gravity.CENTER);
 
+        int overlayType = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                overlayType,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
         );
@@ -228,9 +251,7 @@ public class OverlayTimerService extends Service {
         wm.addView(alertTv, params);
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            try {
-                wm.removeView(alertTv);
-            } catch (Exception ignored) {}
+            try { wm.removeView(alertTv); } catch (Exception ignored) {}
         }, 5000);
     }
 
@@ -243,7 +264,9 @@ public class OverlayTimerService extends Service {
     public void onDestroy() {
         if (timer != null) timer.cancel();
         closePopup();
-        if (miniView != null) wm.removeView(miniView);
+        if (miniView != null) {
+            try { wm.removeView(miniView); } catch (Exception ignored) {}
+        }
         super.onDestroy();
     }
 
